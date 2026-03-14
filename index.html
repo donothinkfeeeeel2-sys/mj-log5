@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>麻雀成績管理Pro</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+
+body{
+font-family:sans-serif;
+margin:0;
+background:#f4f4f4;
+}
+
+header{
+background:#1b5e20;
+color:white;
+text-align:center;
+padding:12px;
+font-size:20px;
+}
+
+.container{
+padding:10px;
+}
+
+.card{
+background:white;
+border-radius:10px;
+padding:12px;
+margin-bottom:10px;
+box-shadow:0 2px 6px rgba(0,0,0,0.2);
+}
+
+input,select{
+width:100%;
+padding:8px;
+margin:4px 0;
+font-size:16px;
+}
+
+button{
+width:100%;
+padding:10px;
+border:none;
+background:#2e7d32;
+color:white;
+font-size:16px;
+border-radius:8px;
+margin-top:6px;
+}
+
+.kpi{
+display:grid;
+grid-template-columns:1fr 1fr;
+gap:8px;
+}
+
+.kpi div{
+background:#fafafa;
+padding:8px;
+border-radius:8px;
+text-align:center;
+}
+
+.historyItem{
+border-bottom:1px solid #eee;
+padding:6px;
+}
+
+</style>
+</head>
+
+<body>
+
+<header>
+🀄 麻雀成績管理 Pro
+</header>
+
+<div class="container">
+
+<div class="card">
+
+<h3>対局入力</h3>
+
+<input type="date" id="date">
+
+<select id="app">
+<option>雀魂</option>
+<option>天鳳</option>
+<option>Maru-Jan</option>
+<option>MJ</option>
+</select>
+
+<input type="number" id="kyoku" placeholder="局数">
+<input type="number" id="score" placeholder="スコア">
+<input type="number" id="point" placeholder="素点">
+<input type="number" id="rank" placeholder="順位">
+<input type="number" id="houjuu" placeholder="放銃数">
+<input type="number" id="agari" placeholder="和了回数">
+<input type="number" id="datsuten" placeholder="総打点">
+
+<button onclick="addGame()">保存</button>
+<button onclick="exportCSV()">CSVエクスポート</button>
+
+</div>
+
+<div class="card">
+
+<h3>KPI</h3>
+
+<div class="kpi">
+
+<div>対局数<br><span id="games">0</span></div>
+<div>トップ率<br><span id="topRate">0</span></div>
+
+<div>平均順位<br><span id="avgRank">0</span></div>
+<div>ラス回避率<br><span id="lastAvoid">0</span></div>
+
+<div>放銃率<br><span id="houjuuRate">0</span></div>
+<div>和了率<br><span id="agariRate">0</span></div>
+
+<div>平均打点<br><span id="avgDatsuten">0</span></div>
+
+</div>
+
+</div>
+
+<div class="card">
+<h3>順位推移</h3>
+<canvas id="rankChart"></canvas>
+</div>
+
+<div class="card">
+<h3>順位分布</h3>
+<canvas id="pieChart"></canvas>
+</div>
+
+<div class="card">
+<h3>月別スコア</h3>
+<canvas id="monthChart"></canvas>
+</div>
+
+<div class="card">
+<h3>アプリ別成績</h3>
+<canvas id="appChart"></canvas>
+</div>
+
+<div class="card">
+<h3>対局履歴</h3>
+<div id="history"></div>
+</div>
+
+</div>
+
+<script>
+
+let data=JSON.parse(localStorage.getItem("mahjongData")||"[]")
+
+function save(){
+localStorage.setItem("mahjongData",JSON.stringify(data))
+}
+
+function addGame(){
+
+let g={
+date:date.value,
+app:app.value,
+kyoku:Number(kyoku.value),
+score:Number(score.value),
+point:Number(point.value),
+rank:Number(rank.value),
+houjuu:Number(houjuu.value),
+agari:Number(agari.value),
+datsuten:Number(datsuten.value)
+}
+
+data.push(g)
+save()
+render()
+
+}
+
+function render(){
+
+history.innerHTML=""
+
+let total=data.length
+let top=0
+let rankSum=0
+let last=0
+let houjuu=0
+let kyoku=0
+let agari=0
+let datsum=0
+
+let ranks=[0,0,0,0]
+
+let monthScore={}
+let appScore={}
+
+data.forEach(g=>{
+
+rankSum+=g.rank
+houjuu+=g.houjuu
+kyoku+=g.kyoku
+agari+=g.agari
+datsum+=g.datsuten
+
+if(g.rank==1) top++
+if(g.rank!=4) last++
+
+ranks[g.rank-1]++
+
+let m=g.date.slice(0,7)
+monthScore[m]=(monthScore[m]||0)+g.score
+
+appScore[g.app]=(appScore[g.app]||0)+g.score
+
+history.innerHTML+=`
+<div class="historyItem">
+${g.date} ${g.app} 順位:${g.rank} スコア:${g.score}
+</div>
+`
+
+})
+
+games.innerText=total
+
+topRate.innerText=total?((top/total)*100).toFixed(1)+"%":"0"
+
+avgRank.innerText=total?(rankSum/total).toFixed(2):0
+
+lastAvoid.innerText=total?((last/total)*100).toFixed(1)+"%":"0"
+
+houjuuRate.innerText=kyoku?((houjuu/kyoku)*100).toFixed(1)+"%":"0"
+
+agariRate.innerText=kyoku?((agari/kyoku)*100).toFixed(1)+"%":"0"
+
+avgDatsuten.innerText=agari?(datsum/agari).toFixed(0):0
+
+drawCharts(ranks,monthScore,appScore)
+
+}
+
+function drawCharts(ranks,monthScore,appScore){
+
+new Chart(rankChart,{
+type:'line',
+data:{
+labels:data.map((_,i)=>i+1),
+datasets:[{label:"順位",data:data.map(g=>g.rank)}]
+}
+})
+
+new Chart(pieChart,{
+type:'pie',
+data:{
+labels:["1位","2位","3位","4位"],
+datasets:[{data:ranks}]
+}
+})
+
+new Chart(monthChart,{
+type:'bar',
+data:{
+labels:Object.keys(monthScore),
+datasets:[{label:"月別スコア",data:Object.values(monthScore)}]
+}
+})
+
+new Chart(appChart,{
+type:'bar',
+data:{
+labels:Object.keys(appScore),
+datasets:[{label:"アプリ別スコア",data:Object.values(appScore)}]
+}
+})
+
+}
+
+function exportCSV(){
+
+let csv="date,app,kyoku,score,point,rank,houjuu,agari,datsuten\n"
+
+data.forEach(g=>{
+csv+=`${g.date},${g.app},${g.kyoku},${g.score},${g.point},${g.rank},${g.houjuu},${g.agari},${g.datsuten}\n`
+})
+
+let blob=new Blob([csv])
+let a=document.createElement("a")
+
+a.href=URL.createObjectURL(blob)
+a.download="mahjong.csv"
+a.click()
+
+}
+
+render()
+
+</script>
+
+</body>
+</html>
