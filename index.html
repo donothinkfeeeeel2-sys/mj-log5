@@ -2,280 +2,353 @@
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MJ-Log Mobile v3</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>麻雀ログ Pro</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas"></script>
     <style>
-        body { background-color: #1a1a1a; color: #e5e5e5; font-family: sans-serif; }
-        .card { background-color: #2d2d2d; border-radius: 12px; padding: 16px; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
-        input, select { background-color: #3d3d3d !important; color: white !important; border: 1px solid #555 !important; border-radius: 8px; padding: 8px; font-size: 14px; width: 100%; }
-        .btn-primary { background-color: #059669; }
-        .btn-update { background-color: #2563eb; }
-        .btn-cancel { background-color: #4b5563; }
-        details > summary { list-style: none; }
-        details > summary::-webkit-details-marker { display: none; }
+        /* タップ時のハイライト除去 */
+        * { -webkit-tap-highlight-color: transparent; }
+        .tab-active { color: #3b82f6; }
+        .tab-active svg { fill: #3b82f6; }
+        input[type="number"], input[type="date"] { appearance: none; -webkit-appearance: none; }
+        .btn-select-active { border-color: #3b82f6; background-color: #eff6ff; color: #1d4ed8; font-weight: bold; }
+        /* スムーズなタブ切り替え */
+        .page-content { display: none; animation: fadeIn 0.2s ease-in-out; }
+        .page-content.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
     </style>
 </head>
-<body class="p-4 pb-20">
+<body class="bg-gray-100 text-slate-900 font-sans leading-normal overflow-x-hidden">
 
-    <header class="mb-4 text-center">
-        <h1 class="text-2xl font-bold text-emerald-500">🀄 MJ-Log Analytics</h1>
+    <header class="bg-white border-b px-4 py-3 sticky top-0 z-20 flex justify-between items-center">
+        <h1 class="text-lg font-black tracking-tighter text-slate-800">MAHJONG <span class="text-blue-600">LOG</span></h1>
+        <button onclick="shareAsImage()" class="text-xs bg-slate-800 text-white px-3 py-1.5 rounded-full font-bold active:scale-95 transition">画像シェア</button>
     </header>
 
-    <section class="card mb-6 border border-emerald-900/30">
-        <div class="flex items-center mb-3">
-            <span class="text-xs font-bold text-emerald-400 mr-2">FILTER:</span>
-            <div id="filter-status" class="text-[10px] bg-emerald-900/50 px-2 py-0.5 rounded text-emerald-200">全期間 / 全アプリ</div>
-        </div>
-        <div class="grid grid-cols-2 gap-2">
-            <select id="filter-app" onchange="saveAndRefresh()">
-                <option value="all">すべてのアプリ</option>
-                <option>雀魂</option>
-                <option>天鳳</option>
-                <option>Maru-Jan</option>
-                <option>MJ</option>
-            </select>
-            <select id="filter-period" onchange="saveAndRefresh()">
-                <option value="all">全期間</option>
-                <option value="today">今日</option>
-                <option value="week">直近7日間</option>
-                <option value="month">今月</option>
-            </select>
-        </div>
-    </section>
+    <main class="pb-24 px-4 pt-4 max-w-md mx-auto">
 
-    <section class="grid grid-cols-2 gap-3 mb-6 text-center">
-        <div class="card border-t-2 border-emerald-500"><div class="text-[10px] text-gray-400">対局数</div><div id="stat-total" class="text-xl font-bold">-</div></div>
-        <div class="card border-t-2 border-blue-500"><div class="text-[10px] text-gray-400">平均順位</div><div id="stat-avg-rank" class="text-xl font-bold">-</div></div>
-        <div class="card border-t-2 border-yellow-500"><div class="text-[10px] text-gray-400">トップ率</div><div id="stat-top-rate" class="text-xl font-bold">-</div></div>
-        <div class="card border-t-2 border-red-500"><div class="text-[10px] text-gray-400">放銃率</div><div id="stat-deal-in-rate" class="text-xl font-bold">-</div></div>
-    </section>
+        <section id="summary" class="page-content active">
+            <div id="share-area" class="space-y-4">
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100">
+                        <p class="text-[10px] uppercase tracking-wider text-gray-400 font-bold mb-1">Total Matches</p>
+                        <p id="stat-total" class="text-2xl font-black">0</p>
+                    </div>
+                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100">
+                        <p class="text-[10px] uppercase tracking-wider text-gray-400 font-bold mb-1">Avg. Rank</p>
+                        <p id="stat-avg-rank" class="text-2xl font-black text-blue-600">0.00</p>
+                    </div>
+                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100">
+                        <p class="text-[10px] uppercase tracking-wider text-gray-400 font-bold mb-1">Top Rate</p>
+                        <p id="stat-top-rate" class="text-2xl font-black text-emerald-500">0.0%</p>
+                    </div>
+                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100">
+                        <p class="text-[10px] uppercase tracking-wider text-gray-400 font-bold mb-1">Deal-in Rate</p>
+                        <p id="stat-houju-rate" class="text-2xl font-black text-rose-500">0.0%</p>
+                    </div>
+                </div>
 
-    <section class="space-y-4 mb-8">
-        <div class="card"><canvas id="rankLineChart" height="140"></canvas></div>
-        <div class="card flex justify-center"><div style="width: 80%;"><canvas id="rankPieChart"></canvas></div></div>
-    </section>
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
+                    <h3 class="text-sm font-bold mb-4 flex items-center"><span class="w-1 h-4 bg-blue-600 rounded-full mr-2"></span>順位比率</h3>
+                    <canvas id="rankPieChart" class="max-h-[200px]"></canvas>
+                </div>
 
-    <details id="form-details" class="mb-8">
-        <summary id="form-summary" class="card bg-emerald-900/20 border border-emerald-800 text-center font-bold py-3 cursor-pointer">
-            ＋ 新規対局を記録する
-        </summary>
-        <div class="card mt-2 border border-gray-700">
-            <form id="mj-form" class="grid grid-cols-2 gap-4 text-sm">
-                <input type="hidden" id="edit-id">
-                <div class="flex flex-col col-span-2">
-                    <label class="text-[11px] mb-1 text-gray-400">対局日</label>
-                    <input type="date" id="date" required>
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
+                    <h3 class="text-sm font-bold mb-4 flex items-center"><span class="w-1 h-4 bg-blue-600 rounded-full mr-2"></span>直近の調子</h3>
+                    <canvas id="rankLineChart" class="max-h-[150px]"></canvas>
                 </div>
-                <div class="flex flex-col">
-                    <label class="text-[11px] mb-1 text-gray-400">アプリ</label>
-                    <select id="app">
-                        <option>雀魂</option><option>天鳳</option><option>Maru-Jan</option><option>MJ</option>
-                    </select>
+            </div>
+
+            <div class="mt-8 flex gap-2">
+                <button onclick="exportData()" class="flex-1 py-3 bg-white border border-gray-200 rounded-xl text-xs font-bold text-gray-600 active:bg-gray-50">エクスポート</button>
+                <button onclick="document.getElementById('importFile').click()" class="flex-1 py-3 bg-white border border-gray-200 rounded-xl text-xs font-bold text-gray-600 active:bg-gray-50">インポート</button>
+            </div>
+            <input type="file" id="importFile" class="hidden" onchange="importData(event)">
+        </section>
+
+        <section id="history" class="page-content">
+            <h2 class="text-lg font-bold mb-4">対局履歴</h2>
+            <div id="history-list" class="space-y-3">
                 </div>
-                <div class="flex flex-col">
-                    <label class="text-[11px] mb-1 text-gray-400">順位</label>
-                    <select id="rank">
-                        <option value="1">1位</option><option value="2">2位</option><option value="3">3位</option><option value="4">4位</option>
-                    </select>
-                </div>
-                <div class="flex flex-col"><label class="text-[11px] mb-1 text-gray-400">総局数</label><input type="number" id="rounds" required></div>
-                <div class="flex flex-col"><label class="text-[11px] mb-1 text-gray-400">スコア(pt)</label><input type="number" id="score" step="0.1" required></div>
-                <div class="flex flex-col"><label class="text-[11px] mb-1 text-gray-400">素点</label><input type="number" id="raw-score" required></div>
-                <div class="flex flex-col"><label class="text-[11px] mb-1 text-gray-400">和了数</label><input type="number" id="wins" required></div>
-                <div class="flex flex-col"><label class="text-[11px] mb-1 text-gray-400">放銃数</label><input type="number" id="deal-ins" required></div>
-                <div class="flex flex-col col-span-2"><label class="text-[11px] mb-1 text-gray-400">総打点</label><input type="number" id="total-points" required></div>
+        </section>
+
+        <section id="input" class="page-content">
+            <div class="bg-white p-6 rounded-3xl shadow-xl space-y-6 border border-gray-100">
+                <input type="hidden" id="edit-index" value="-1">
                 
-                <div class="col-span-2 flex gap-2">
-                    <button type="button" id="btn-cancel" class="flex-1 btn-cancel text-white font-bold py-3 rounded-lg hidden" onclick="resetForm()">キャンセル</button>
-                    <button type="submit" id="btn-submit" class="flex-[2] btn-primary text-white font-bold py-3 rounded-lg">保存する</button>
+                <div>
+                    <label class="text-xs font-black text-gray-400 uppercase mb-2 block">対象アプリ</label>
+                    <div class="grid grid-cols-2 gap-2" id="app-selector">
+                        <button type="button" onclick="setApp('雀魂')" class="app-btn py-3 border-2 rounded-xl text-sm transition font-bold border-gray-100">雀魂</button>
+                        <button type="button" onclick="setApp('天鳳')" class="app-btn py-3 border-2 rounded-xl text-sm transition font-bold border-gray-100">天鳳</button>
+                        <button type="button" onclick="setApp('Maru-Jan')" class="app-btn py-3 border-2 rounded-xl text-sm transition font-bold border-gray-100">Maru-Jan</button>
+                        <button type="button" onclick="setApp('MJ')" class="app-btn py-3 border-2 rounded-xl text-sm transition font-bold border-gray-100">MJ</button>
+                    </div>
                 </div>
-            </form>
-        </div>
-    </details>
 
-    <section>
-        <div class="flex justify-between items-center mb-4 px-1">
-            <h3 class="text-lg font-bold">対局履歴</h3>
-            <span id="history-count" class="text-xs text-gray-400">0件</span>
-        </div>
-        <div id="history-list" class="space-y-3 text-sm"></div>
-    </section>
+                <div>
+                    <label class="text-xs font-black text-gray-400 uppercase mb-2 block">着順</label>
+                    <div class="flex justify-between gap-2">
+                        <button type="button" onclick="setRank(1)" class="rank-btn w-full aspect-square border-2 rounded-2xl font-black text-lg border-gray-100 text-gray-400">1</button>
+                        <button type="button" onclick="setRank(2)" class="rank-btn w-full aspect-square border-2 rounded-2xl font-black text-lg border-gray-100 text-gray-400">2</button>
+                        <button type="button" onclick="setRank(3)" class="rank-btn w-full aspect-square border-2 rounded-2xl font-black text-lg border-gray-100 text-gray-400">3</button>
+                        <button type="button" onclick="setRank(4)" class="rank-btn w-full aspect-square border-2 rounded-2xl font-black text-lg border-gray-100 text-gray-400">4</button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="space-y-1">
+                        <label class="text-[10px] font-bold text-gray-400 uppercase">スコア</label>
+                        <input type="number" id="match-score" step="0.1" class="w-full bg-gray-50 border-none rounded-xl p-3 text-lg font-bold focus:ring-2 focus:ring-blue-500" placeholder="0.0">
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-[10px] font-bold text-gray-400 uppercase">素点</label>
+                        <input type="number" id="match-soten" class="w-full bg-gray-50 border-none rounded-xl p-3 text-lg font-bold focus:ring-2 focus:ring-blue-500" placeholder="25000">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2">
+                    <div class="space-y-1">
+                        <label class="text-[10px] font-bold text-gray-400 uppercase text-center block">和了</label>
+                        <input type="number" id="match-wins" class="w-full bg-gray-50 border-none rounded-xl p-2 text-center font-bold" value="0">
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-[10px] font-bold text-gray-400 uppercase text-center block">放銃</label>
+                        <input type="number" id="match-houju" class="w-full bg-gray-50 border-none rounded-xl p-2 text-center font-bold" value="0">
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-[10px] font-bold text-gray-400 uppercase text-center block">局数</label>
+                        <input type="number" id="match-rounds" class="w-full bg-gray-50 border-none rounded-xl p-2 text-center font-bold" value="8">
+                    </div>
+                </div>
+
+                <div class="pt-2">
+                    <label class="text-[10px] font-bold text-gray-400 uppercase block mb-1">対局日</label>
+                    <input type="date" id="match-date" class="w-full bg-gray-50 border-none rounded-xl p-3 font-bold">
+                </div>
+
+                <button onclick="handleSave()" class="w-full py-4 bg-blue-600 text-white rounded-2xl font-black text-lg shadow-lg shadow-blue-200 active:scale-[0.98] transition">データを保存する</button>
+                <button onclick="cancelEdit()" id="cancel-btn" class="w-full py-2 text-gray-400 font-bold hidden">キャンセル</button>
+            </div>
+        </section>
+    </main>
+
+    <nav class="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 px-6 py-3 flex justify-between items-center z-30 pb-safe">
+        <button onclick="switchTab('summary')" id="nav-summary" class="flex flex-col items-center gap-1 tab-active">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+            <span class="text-[10px] font-black">分析</span>
+        </button>
+        <button onclick="switchTab('input')" id="nav-input" class="flex flex-col items-center gap-1">
+            <div class="bg-blue-600 rounded-full p-2 -mt-8 shadow-lg shadow-blue-200 border-4 border-white">
+                <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+            </div>
+            <span class="text-[10px] font-black mt-1">追加</span>
+        </button>
+        <button onclick="switchTab('history')" id="nav-history" class="flex flex-col items-center gap-1">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span class="text-[10px] font-black">履歴</span>
+        </button>
+    </nav>
 
     <script>
-        let mjData = JSON.parse(localStorage.getItem('mj_logs_v3')) || [];
-        let lineChart, pieChart;
+        let matches = JSON.parse(localStorage.getItem('mahjong_data_pro')) || [];
+        let pieChart, lineChart;
+        let selectedApp = '雀魂';
+        let selectedRank = 1;
 
-        const form = document.getElementById('mj-form');
-        const editIdInput = document.getElementById('edit-id');
-        const submitBtn = document.getElementById('btn-submit');
-        const cancelBtn = document.getElementById('btn-cancel');
-        const formSummary = document.getElementById('form-summary');
-        const formDetails = document.getElementById('form-details');
+        window.onload = () => {
+            initCharts();
+            updateDashboard();
+            setApp(selectedApp);
+            setRank(selectedRank);
+            document.getElementById('match-date').value = new Date().toISOString().split('T')[0];
+        };
 
-        document.getElementById('date').valueAsDate = new Date();
+        // UI Tabs
+        function switchTab(tabId) {
+            document.querySelectorAll('.page-content').forEach(p => p.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+            
+            document.querySelectorAll('nav button').forEach(b => b.classList.remove('tab-active'));
+            document.getElementById('nav-' + tabId).classList.add('tab-active');
 
-        form.addEventListener('submit', (e) => {
-            e.preventDefault();
-            const entry = {
-                id: editIdInput.value ? parseInt(editIdInput.value) : Date.now(),
-                date: document.getElementById('date').value,
-                app: document.getElementById('app').value,
-                rank: parseInt(document.getElementById('rank').value),
-                rounds: parseInt(document.getElementById('rounds').value),
-                score: parseFloat(document.getElementById('score').value),
-                rawScore: parseInt(document.getElementById('raw-score').value),
-                wins: parseInt(document.getElementById('wins').value),
-                dealIns: parseInt(document.getElementById('deal-ins').value),
-                totalPoints: parseInt(document.getElementById('total-points').value)
-            };
-
-            if (editIdInput.value) {
-                const index = mjData.findIndex(d => d.id === entry.id);
-                mjData[index] = entry;
-            } else {
-                mjData.unshift(entry);
-            }
-
-            localStorage.setItem('mj_logs_v3', JSON.stringify(mjData));
-            resetForm();
-            saveAndRefresh();
-        });
-
-        function editEntry(id) {
-            const data = mjData.find(d => d.id === id);
-            if (!data) return;
-
-            editIdInput.value = data.id;
-            document.getElementById('date').value = data.date;
-            document.getElementById('app').value = data.app;
-            document.getElementById('rank').value = data.rank;
-            document.getElementById('rounds').value = data.rounds;
-            document.getElementById('score').value = data.score;
-            document.getElementById('raw-score').value = data.rawScore;
-            document.getElementById('wins').value = data.wins;
-            document.getElementById('deal-ins').value = data.dealIns;
-            document.getElementById('total-points').value = data.totalPoints;
-
-            submitBtn.innerText = "更新する";
-            submitBtn.className = "flex-[2] btn-update text-white font-bold py-3 rounded-lg";
-            cancelBtn.classList.remove('hidden');
-            formSummary.innerText = "📝 対局内容を編集中";
-            formDetails.open = true;
-            window.scrollTo({ top: formDetails.offsetTop - 20, behavior: 'smooth' });
+            if(tabId === 'history') renderHistory();
+            if(tabId === 'summary') updateDashboard();
         }
 
-        function deleteEntry(id) {
-            if (confirm('この対局履歴を削除してもよろしいですか？')) {
-                mjData = mjData.filter(d => d.id !== id);
-                localStorage.setItem('mj_logs_v3', JSON.stringify(mjData));
-                saveAndRefresh();
-            }
-        }
-
-        function resetForm() {
-            form.reset();
-            editIdInput.value = "";
-            submitBtn.innerText = "保存する";
-            submitBtn.className = "flex-[2] btn-primary text-white font-bold py-3 rounded-lg";
-            cancelBtn.classList.add('hidden');
-            formSummary.innerText = "＋ 新規対局を記録する";
-            document.getElementById('date').valueAsDate = new Date();
-            formDetails.open = false;
-        }
-
-        function getFilteredData() {
-            const appF = document.getElementById('filter-app').value;
-            const periodF = document.getElementById('filter-period').value;
-            const now = new Date();
-            return mjData.filter(d => {
-                const appM = appF === 'all' || d.app === appF;
-                const dDate = new Date(d.date);
-                let periodM = true;
-                if (periodF === 'today') periodM = d.date === now.toISOString().split('T')[0];
-                else if (periodF === 'week') { const wAgo = new Date(); wAgo.setDate(now.getDate()-7); periodM = dDate >= wAgo; }
-                else if (periodF === 'month') periodM = dDate.getMonth() === now.getMonth() && dDate.getFullYear() === now.getFullYear();
-                return appM && periodM;
+        // Selection Handlers
+        function setApp(app) {
+            selectedApp = app;
+            document.querySelectorAll('.app-btn').forEach(b => {
+                b.classList.remove('btn-select-active');
+                if(b.innerText === app) b.classList.add('btn-select-active');
             });
         }
 
-        function saveAndRefresh() {
-            const filtered = getFilteredData();
-            updateStats(filtered);
-            updateCharts(filtered);
-            renderHistory(filtered);
-            document.getElementById('filter-status').innerText = `${document.getElementById('filter-period').options[document.getElementById('filter-period').selectedIndex].text} / ${document.getElementById('filter-app').value === 'all' ? '全アプリ' : document.getElementById('filter-app').value}`;
-            document.getElementById('history-count').innerText = `${filtered.length}件`;
+        function setRank(rank) {
+            selectedRank = rank;
+            document.querySelectorAll('.rank-btn').forEach((b, i) => {
+                b.classList.remove('btn-select-active');
+                if(i + 1 === rank) b.classList.add('btn-select-active');
+            });
         }
 
-        function updateStats(data) {
-            const total = data.length;
-            if (total === 0) { ['stat-total','stat-avg-rank','stat-top-rate','stat-deal-in-rate'].forEach(id => document.getElementById(id).innerText = '-'); return; }
-            const avgRank = data.reduce((s, a) => s + a.rank, 0) / total;
-            const tops = data.filter(a => a.rank === 1).length;
-            const totalR = data.reduce((s, a) => s + a.rounds, 0);
-            const totalD = data.reduce((s, a) => s + a.dealIns, 0);
+        // Logic
+        function handleSave() {
+            const index = parseInt(document.getElementById('edit-index').value);
+            const data = {
+                date: document.getElementById('match-date').value,
+                app: selectedApp,
+                rank: selectedRank,
+                score: parseFloat(document.getElementById('match-score').value || 0),
+                soten: parseInt(document.getElementById('match-soten').value || 0),
+                rounds: parseInt(document.getElementById('match-rounds').value || 0),
+                wins: parseInt(document.getElementById('match-wins').value || 0),
+                houju: parseInt(document.getElementById('match-houju').value || 0),
+                id: Date.now()
+            };
+
+            if (index === -1) { matches.unshift(data); } 
+            else { matches[index] = data; }
+
+            localStorage.setItem('mahjong_data_pro', JSON.stringify(matches));
+            cancelEdit();
+            switchTab('summary');
+        }
+
+        function cancelEdit() {
+            document.getElementById('edit-index').value = "-1";
+            document.getElementById('cancel-btn').classList.add('hidden');
+            document.getElementById('match-score').value = "";
+            document.getElementById('match-soten').value = "";
+            setRank(1);
+        }
+
+        function editMatch(index) {
+            const m = matches[index];
+            document.getElementById('edit-index').value = index;
+            document.getElementById('match-date').value = m.date;
+            setApp(m.app);
+            setRank(m.rank);
+            document.getElementById('match-score').value = m.score;
+            document.getElementById('match-soten').value = m.soten;
+            document.getElementById('match-rounds').value = m.rounds;
+            document.getElementById('match-wins').value = m.wins;
+            document.getElementById('match-houju').value = m.houju;
+            document.getElementById('cancel-btn').classList.remove('hidden');
+            switchTab('input');
+        }
+
+        function deleteMatch(index) {
+            if(confirm('削除してよろしいですか？')) {
+                matches.splice(index, 1);
+                localStorage.setItem('mahjong_data_pro', JSON.stringify(matches));
+                renderHistory();
+            }
+        }
+
+        // Dashboard
+        function updateDashboard() {
+            if (matches.length === 0) return;
+            const total = matches.length;
+            const avgRank = (matches.reduce((acc, m) => acc + m.rank, 0) / total).toFixed(2);
+            const topRate = ((matches.filter(m => m.rank === 1).length / total) * 100).toFixed(1);
+            const totalRounds = matches.reduce((acc, m) => acc + m.rounds, 0);
+            const totalHouju = matches.reduce((acc, m) => acc + m.houju, 0);
+            const houjuRate = totalRounds > 0 ? ((totalHouju / totalRounds) * 100).toFixed(1) : 0;
+
             document.getElementById('stat-total').innerText = total;
-            document.getElementById('stat-avg-rank').innerText = avgRank.toFixed(2);
-            document.getElementById('stat-top-rate').innerText = ((tops/total)*100).toFixed(1)+'%';
-            document.getElementById('stat-deal-in-rate').innerText = totalR > 0 ? ((totalD/totalR)*100).toFixed(1)+'%' : '0.0%';
+            document.getElementById('stat-avg-rank').innerText = avgRank;
+            document.getElementById('stat-top-rate').innerText = topRate + '%';
+            document.getElementById('stat-houju-rate').innerText = houjuRate + '%';
+            updateCharts();
         }
 
-        function updateCharts(data) {
-            const ctxL = document.getElementById('rankLineChart').getContext('2d');
-            const ctxP = document.getElementById('rankPieChart').getContext('2d');
-            const last10 = [...data].reverse().slice(-10);
-            const counts = [1,2,3,4].map(r => data.filter(d => d.rank === r).length);
-            if (lineChart) lineChart.destroy();
-            if (pieChart) pieChart.destroy();
-            lineChart = new Chart(ctxL, { type:'line', data:{ labels:last10.map((_,i)=>i+1), datasets:[{label:'順位', data:last10.map(d=>d.rank), borderColor:'#10b981', backgroundColor:'rgba(16,185,129,0.1)', tension:0.3, fill:true, pointRadius:4}]}, options:{ scales:{y:{reverse:true, min:1, max:4, ticks:{stepSize:1, color:'#999'}, grid:{color:'#444'}}, x:{display:false}}, plugins:{legend:{display:false}, title:{display:true, text:'直近10局の順位推移', color:'#aaa', font:{size:10}}}});
-            pieChart = new Chart(ctxP, { type:'doughnut', data:{ labels:['1位','2位','3位','4位'], datasets:[{data:counts, backgroundColor:['#fbbf24','#94a3b8','#cd7f32','#ef4444'], borderWidth:2, borderColor:'#2d2d2d'}]}, options:{ cutout:'60%', plugins:{legend:{position:'bottom', labels:{color:'#ccc', boxWidth:12, font:{size:11}}}}}});
+        function initCharts() {
+            pieChart = new Chart(document.getElementById('rankPieChart').getContext('2d'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['1st', '2nd', '3rd', '4th'],
+                    datasets: [{ data: [0,0,0,0], backgroundColor: ['#10b981', '#3b82f6', '#f59e0b', '#ef4444'], borderWidth: 0 }]
+                },
+                options: { cutout: '70%', plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, font: { size: 10, weight: 'bold' } } } } }
+            });
+
+            lineChart = new Chart(document.getElementById('rankLineChart').getContext('2d'), {
+                type: 'line',
+                data: { labels: [], datasets: [{ data: [], borderColor: '#3b82f6', tension: 0.3, fill: false, pointBackgroundColor: '#3b82f6' }] },
+                options: { 
+                    plugins: { legend: { display: false } },
+                    scales: { y: { reverse: true, min: 1, max: 4, ticks: { stepSize: 1 } }, x: { display: false } }
+                }
+            });
         }
 
-        function renderHistory(data) {
-            const list = document.getElementById('history-list');
-            if (data.length === 0) { list.innerHTML = '<div class="text-center text-gray-500 py-10">データがありません</div>'; return; }
-            list.innerHTML = data.map(d => `
-                <div class="card bg-opacity-50 relative border-l-4 ${getBorderColor(d.rank)}">
-                    <div class="flex justify-between items-start mb-2">
+        function updateCharts() {
+            const counts = [1, 2, 3, 4].map(r => matches.filter(m => m.rank === r).length);
+            pieChart.data.datasets[0].data = counts;
+            pieChart.update();
+
+            const last20 = [...matches].reverse().slice(-20);
+            lineChart.data.labels = last20.map((_, i) => i);
+            lineChart.data.datasets[0].data = last20.map(m => m.rank);
+            lineChart.update();
+        }
+
+        function renderHistory() {
+            const container = document.getElementById('history-list');
+            container.innerHTML = matches.length === 0 ? '<div class="text-center py-20 text-gray-400 font-bold">データがありません</div>' : '';
+            matches.forEach((m, i) => {
+                const div = document.createElement('div');
+                div.className = "bg-white p-4 rounded-2xl shadow-sm border border-gray-100 flex items-center justify-between";
+                div.innerHTML = `
+                    <div class="flex items-center gap-4">
+                        <div class="w-10 h-10 rounded-full flex items-center justify-center font-black text-white ${getRankBg(m.rank)}">${m.rank}</div>
                         <div>
-                            <div class="font-bold text-emerald-400 text-base">${d.app}</div>
-                            <div class="text-[10px] text-gray-500">${d.date}</div>
-                        </div>
-                        <div class="flex gap-2">
-                            <button onclick="editEntry(${d.id})" class="bg-gray-700 p-2 rounded-lg text-xs">✏️</button>
-                            <button onclick="deleteEntry(${d.id})" class="bg-red-900/30 p-2 rounded-lg text-xs">🗑️</button>
+                            <p class="text-[10px] font-bold text-gray-400 uppercase leading-none mb-1">${m.app} • ${m.date}</p>
+                            <p class="text-sm font-bold">${m.score > 0 ? '+' : ''}${m.score} / ${m.soten}点</p>
                         </div>
                     </div>
-                    <div class="flex items-center gap-3 mb-3">
-                        <div class="px-3 py-1 rounded-full font-bold text-lg ${getRankClass(d.rank)}">${d.rank}位</div>
-                        <div class="text-white text-lg font-bold">${d.score > 0 ? '+' + d.score : d.score} pt</div>
+                    <div class="flex gap-2">
+                        <button onclick="editMatch(${i})" class="p-2 text-blue-600"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg></button>
+                        <button onclick="deleteMatch(${i})" class="p-2 text-rose-400"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
                     </div>
-                    <div class="grid grid-cols-3 gap-y-2 text-[11px] text-gray-400 border-t border-gray-700 pt-2">
-                        <div>素点: <span class="text-gray-200">${(d.rawScore/1000).toFixed(1)}k</span></div>
-                        <div>和了: <span class="text-gray-200">${d.wins}</span></div>
-                        <div>放銃: <span class="text-gray-200">${d.dealIns}</span></div>
-                        <div>局数: <span class="text-gray-200">${d.rounds}</span></div>
-                        <div>平均打点: <span class="text-gray-200">${d.wins > 0 ? Math.round(d.totalPoints/d.wins) : 0}</span></div>
-                    </div>
-                </div>
-            `).join('');
+                `;
+                container.appendChild(div);
+            });
+        }
+        function getRankBg(r) { return r===1 ? 'bg-emerald-500' : r===2 ? 'bg-blue-500' : r===3 ? 'bg-amber-500' : 'bg-rose-500'; }
+
+        // Migration & Share
+        function exportData() {
+            const blob = new Blob([JSON.stringify(matches)], {type: 'application/json'});
+            const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+            a.download = `mahjong_pro_${new Date().toISOString().split('T')[0]}.json`; a.click();
+        }
+        function importData(e) {
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                matches = JSON.parse(ev.target.result);
+                localStorage.setItem('mahjong_data_pro', JSON.stringify(matches));
+                location.reload();
+            };
+            reader.readAsText(e.target.files[0]);
         }
 
-        function getRankClass(rank) {
-            if (rank === 1) return 'bg-yellow-600/20 text-yellow-500';
-            if (rank === 4) return 'bg-red-600/20 text-red-500';
-            return 'bg-gray-600/20 text-gray-400';
+        async function shareAsImage() {
+            const area = document.getElementById('share-area');
+            const canvas = await html2canvas(area, { scale: 2, backgroundColor: '#f1f5f9', borderRadius: 20 });
+            canvas.toBlob(async (blob) => {
+                const file = new File([blob], 'mahjong_result.png', { type: 'image/png' });
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                    await navigator.share({ files: [file], title: '麻雀戦績' });
+                } else {
+                    const a = document.createElement('a'); a.href = canvas.toDataURL(); a.download = 'result.png'; a.click();
+                }
+            });
         }
-
-        function getBorderColor(rank) {
-            if (rank === 1) return 'border-yellow-600';
-            if (rank === 4) return 'border-red-600';
-            return 'border-gray-600';
-        }
-
-        saveAndRefresh();
     </script>
 </body>
 </html>
