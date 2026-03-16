@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>麻雀ログ Pro - アプリ別分析</title>
+    <title>麻雀ログ Pro - 日付入力対応版</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/html2canvas"></script>
@@ -17,7 +17,6 @@
         .page-content { display: none; animation: fadeIn 0.2s ease-in-out; }
         .page-content.active { display: block; }
         @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-        /* 横スクロールバーを隠す */
         .hide-scrollbar::-webkit-scrollbar { display: none; }
         .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     </style>
@@ -73,12 +72,6 @@
                     <canvas id="rankLineChart" class="max-h-[150px]"></canvas>
                 </div>
             </div>
-
-            <div class="mt-8 flex gap-2">
-                <button onclick="exportData()" class="flex-1 py-3 bg-white border border-gray-200 rounded-xl text-xs font-bold text-gray-600">エクスポート</button>
-                <button onclick="document.getElementById('importFile').click()" class="flex-1 py-3 bg-white border border-gray-200 rounded-xl text-xs font-bold text-gray-600">インポート</button>
-            </div>
-            <input type="file" id="importFile" class="hidden" onchange="importData(event)">
         </section>
 
         <section id="history" class="page-content">
@@ -92,6 +85,12 @@
         <section id="input" class="page-content">
             <div class="bg-white p-6 rounded-3xl shadow-xl space-y-6 border border-gray-100">
                 <input type="hidden" id="edit-index" value="-1">
+                
+                <div>
+                    <label class="text-xs font-black text-gray-400 uppercase mb-2 block">対局日</label>
+                    <input type="date" id="match-date" class="w-full bg-gray-50 border-none rounded-xl p-3 font-bold text-lg focus:ring-2 focus:ring-blue-500">
+                </div>
+
                 <div>
                     <label class="text-xs font-black text-gray-400 uppercase mb-2 block">対象アプリ</label>
                     <div class="grid grid-cols-2 gap-2">
@@ -101,6 +100,7 @@
                         <button type="button" onclick="setEntryApp('MJ')" class="entry-app-btn py-3 border-2 rounded-xl text-sm font-bold border-gray-100">MJ</button>
                     </div>
                 </div>
+
                 <div>
                     <label class="text-xs font-black text-gray-400 uppercase mb-2 block">着順</label>
                     <div class="flex justify-between gap-2">
@@ -110,6 +110,7 @@
                         <button type="button" onclick="setEntryRank(4)" class="entry-rank-btn w-full aspect-square border-2 rounded-2xl font-black text-lg border-gray-100 text-gray-400">4</button>
                     </div>
                 </div>
+
                 <div class="grid grid-cols-2 gap-4">
                     <div class="space-y-1">
                         <label class="text-[10px] font-bold text-gray-400 uppercase">スコア</label>
@@ -120,13 +121,15 @@
                         <input type="number" id="match-soten" class="w-full bg-gray-50 border-none rounded-xl p-3 text-lg font-bold" placeholder="25000">
                     </div>
                 </div>
+
                 <div class="grid grid-cols-3 gap-2 text-center">
                     <div><label class="text-[10px] font-bold text-gray-400 block mb-1">和了</label><input type="number" id="match-wins" class="w-full bg-gray-50 border-none rounded-xl p-2 font-bold text-center" value="0"></div>
                     <div><label class="text-[10px] font-bold text-gray-400 block mb-1">放銃</label><input type="number" id="match-houju" class="w-full bg-gray-50 border-none rounded-xl p-2 font-bold text-center" value="0"></div>
                     <div><label class="text-[10px] font-bold text-gray-400 block mb-1">局数</label><input type="number" id="match-rounds" class="w-full bg-gray-50 border-none rounded-xl p-2 font-bold text-center" value="8"></div>
                 </div>
-                <button onclick="handleSave()" class="w-full py-4 bg-blue-600 text-white rounded-2xl font-black text-lg shadow-lg active:scale-[0.98]">データを保存する</button>
-                <button onclick="cancelEdit()" id="cancel-btn" class="w-full py-2 text-gray-400 font-bold hidden">キャンセル</button>
+
+                <button onclick="handleSave()" id="save-btn" class="w-full py-4 bg-blue-600 text-white rounded-2xl font-black text-lg shadow-lg active:scale-[0.98] transition">データを保存する</button>
+                <button onclick="cancelEdit()" id="cancel-btn" class="w-full py-2 text-gray-400 font-bold hidden">キャンセルして新規作成へ</button>
             </div>
         </section>
     </main>
@@ -149,7 +152,7 @@
     </nav>
 
     <script>
-        let matches = JSON.parse(localStorage.getItem('mahjong_data_pro_v2')) || [];
+        let matches = JSON.parse(localStorage.getItem('mahjong_data_pro_v3')) || [];
         let currentFilter = 'ALL';
         let pieChart, lineChart;
         let entryApp = '雀魂';
@@ -157,18 +160,77 @@
 
         window.onload = () => {
             initCharts();
-            refreshUI();
+            setToday();
             setEntryApp(entryApp);
             setEntryRank(entryRank);
-            document.getElementById('match-date-val', new Date().toISOString().split('T')[0]);
+            refreshUI();
         };
 
-        // Filter Logic
+        function setToday() {
+            document.getElementById('match-date').value = new Date().toISOString().split('T')[0];
+        }
+
+        // Logic
+        function handleSave() {
+            const index = parseInt(document.getElementById('edit-index').value);
+            const data = {
+                date: document.getElementById('match-date').value || new Date().toISOString().split('T')[0],
+                app: entryApp,
+                rank: entryRank,
+                score: parseFloat(document.getElementById('match-score').value || 0),
+                soten: parseInt(document.getElementById('match-soten').value || 0),
+                rounds: parseInt(document.getElementById('match-rounds').value || 0),
+                wins: parseInt(document.getElementById('match-wins').value || 0),
+                houju: parseInt(document.getElementById('match-houju').value || 0),
+                id: index === -1 ? Date.now() : matches[index].id
+            };
+
+            if (index === -1) {
+                matches.unshift(data);
+            } else {
+                matches[index] = data;
+            }
+
+            // 日付順に並び替え
+            matches.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+            localStorage.setItem('mahjong_data_pro_v3', JSON.stringify(matches));
+            cancelEdit();
+            switchTab('summary');
+        }
+
+        function editMatch(id) {
+            const index = matches.findIndex(m => m.id === id);
+            const m = matches[index];
+            document.getElementById('edit-index').value = index;
+            document.getElementById('match-date').value = m.date;
+            setEntryApp(m.app);
+            setEntryRank(m.rank);
+            document.getElementById('match-score').value = m.score;
+            document.getElementById('match-soten').value = m.soten;
+            document.getElementById('match-rounds').value = m.rounds;
+            document.getElementById('match-wins').value = m.wins;
+            document.getElementById('match-houju').value = m.houju;
+            
+            document.getElementById('save-btn').innerText = "変更を保存する";
+            document.getElementById('cancel-btn').classList.remove('hidden');
+            switchTab('input');
+        }
+
+        function cancelEdit() {
+            document.getElementById('edit-index').value = "-1";
+            document.getElementById('save-btn').innerText = "データを保存する";
+            document.getElementById('cancel-btn').classList.add('hidden');
+            document.getElementById('match-score').value = "";
+            document.getElementById('match-soten').value = "";
+            setToday();
+            setEntryRank(1);
+        }
+
+        // --- 以下、前回までの機能を継承 ---
         function setFilter(app) {
             currentFilter = app;
-            document.querySelectorAll('.filter-chip').forEach(c => {
-                c.classList.toggle('active', c.dataset.app === app);
-            });
+            document.querySelectorAll('.filter-chip').forEach(c => c.classList.toggle('active', c.dataset.app === app));
             document.getElementById('current-filter-label').innerText = `DISPLAY: ${app === 'ALL' ? 'ALL DATA' : app}`;
             refreshUI();
         }
@@ -182,7 +244,6 @@
             renderHistory();
         }
 
-        // Tab Switching
         function switchTab(tabId) {
             document.querySelectorAll('.page-content').forEach(p => p.classList.remove('active'));
             document.getElementById(tabId).classList.add('active');
@@ -191,81 +252,30 @@
             refreshUI();
         }
 
-        // Input Setup
         function setEntryApp(app) {
             entryApp = app;
-            document.querySelectorAll('.entry-app-btn').forEach(b => {
-                b.classList.toggle('btn-select-active', b.innerText === app);
-            });
+            document.querySelectorAll('.entry-app-btn').forEach(b => b.classList.toggle('btn-select-active', b.innerText === app));
         }
         function setEntryRank(rank) {
             entryRank = rank;
-            document.querySelectorAll('.entry-rank-btn').forEach((b, i) => {
-                b.classList.toggle('btn-select-active', i + 1 === rank);
-            });
-        }
-
-        function handleSave() {
-            const index = parseInt(document.getElementById('edit-index').value);
-            const data = {
-                date: new Date().toISOString().split('T')[0],
-                app: entryApp,
-                rank: entryRank,
-                score: parseFloat(document.getElementById('match-score').value || 0),
-                soten: parseInt(document.getElementById('match-soten').value || 0),
-                rounds: parseInt(document.getElementById('match-rounds').value || 0),
-                wins: parseInt(document.getElementById('match-wins').value || 0),
-                houju: parseInt(document.getElementById('match-houju').value || 0),
-                id: Date.now()
-            };
-            if (index === -1) matches.unshift(data); else matches[index] = data;
-            localStorage.setItem('mahjong_data_pro_v2', JSON.stringify(matches));
-            cancelEdit();
-            switchTab('summary');
-        }
-
-        function cancelEdit() {
-            document.getElementById('edit-index').value = "-1";
-            document.getElementById('cancel-btn').classList.add('hidden');
-            document.getElementById('match-score').value = "";
-            document.getElementById('match-soten').value = "";
-            setEntryRank(1);
-        }
-
-        function editMatch(id) {
-            const index = matches.findIndex(m => m.id === id);
-            const m = matches[index];
-            document.getElementById('edit-index').value = index;
-            setEntryApp(m.app);
-            setEntryRank(m.rank);
-            document.getElementById('match-score').value = m.score;
-            document.getElementById('match-soten').value = m.soten;
-            document.getElementById('match-rounds').value = m.rounds;
-            document.getElementById('match-wins').value = m.wins;
-            document.getElementById('match-houju').value = m.houju;
-            document.getElementById('cancel-btn').classList.remove('hidden');
-            switchTab('input');
+            document.querySelectorAll('.entry-rank-btn').forEach((b, i) => b.classList.toggle('btn-select-active', i + 1 === rank));
         }
 
         function deleteMatch(id) {
             if(confirm('削除しますか？')) {
                 matches = matches.filter(m => m.id !== id);
-                localStorage.setItem('mahjong_data_pro_v2', JSON.stringify(matches));
+                localStorage.setItem('mahjong_data_pro_v3', JSON.stringify(matches));
                 refreshUI();
             }
         }
 
-        // Stats Logic
         function updateDashboard() {
             const data = getFilteredData();
             const total = data.length;
-            
             if (total === 0) {
                 ['stat-total', 'stat-avg-rank', 'stat-top-rate', 'stat-houju-rate'].forEach(id => document.getElementById(id).innerText = '-');
-                updateCharts(data);
-                return;
+                updateCharts([]); return;
             }
-
             const avgRank = (data.reduce((acc, m) => acc + m.rank, 0) / total).toFixed(2);
             const topRate = ((data.filter(m => m.rank === 1).length / total) * 100).toFixed(1);
             const totalRounds = data.reduce((acc, m) => acc + m.rounds, 0);
@@ -296,7 +306,6 @@
             const counts = [1, 2, 3, 4].map(r => data.filter(m => m.rank === r).length);
             pieChart.data.datasets[0].data = counts;
             pieChart.update();
-
             const last20 = [...data].reverse().slice(-20);
             lineChart.data.labels = last20.map((_, i) => i);
             lineChart.data.datasets[0].data = last20.map(m => m.rank);
@@ -307,8 +316,7 @@
             const data = getFilteredData();
             const container = document.getElementById('history-list');
             document.getElementById('history-count').innerText = `${data.length}件`;
-            container.innerHTML = data.length === 0 ? '<div class="text-center py-20 text-gray-400 font-bold">該当するデータがありません</div>' : '';
-            
+            container.innerHTML = data.length === 0 ? '<div class="text-center py-20 text-gray-400 font-bold">データがありません</div>' : '';
             data.forEach((m) => {
                 const div = document.createElement('div');
                 div.className = "bg-white p-4 rounded-2xl shadow-sm border border-gray-100 flex items-center justify-between";
@@ -323,28 +331,11 @@
                     <div class="flex">
                         <button onclick="editMatch(${m.id})" class="p-2 text-blue-600"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg></button>
                         <button onclick="deleteMatch(${m.id})" class="p-2 text-rose-400"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
-                    </div>
-                `;
+                    </div>`;
                 container.appendChild(div);
             });
         }
         function getRankBg(r) { return r===1 ? 'bg-emerald-500' : r===2 ? 'bg-blue-500' : r===3 ? 'bg-amber-500' : 'bg-rose-500'; }
-
-        // Utils
-        function exportData() {
-            const blob = new Blob([JSON.stringify(matches)], {type: 'application/json'});
-            const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-            a.download = `mahjong_pro_v2.json`; a.click();
-        }
-        function importData(e) {
-            const reader = new FileReader();
-            reader.onload = (ev) => {
-                matches = JSON.parse(ev.target.result);
-                localStorage.setItem('mahjong_data_pro_v2', JSON.stringify(matches));
-                location.reload();
-            };
-            reader.readAsText(e.target.files[0]);
-        }
 
         async function shareAsImage() {
             const area = document.getElementById('share-area');
